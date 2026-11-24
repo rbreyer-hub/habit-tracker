@@ -16,6 +16,16 @@ const unitText = h => h.unit === 'custom' ? (h.customUnit || '') : h.unit ? (ABB
 const mins = hm => +hm.slice(0, 2) * 60 + +hm.slice(3, 5);
 const hash = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 
+// Days (Sun–Sat calendar week containing p.date) on which h's daily goal was met.
+function weekDone(data, h, p) {
+  const [y, m, d] = p.date.split('-').map(Number), t = Math.max(1, h.target || 1);
+  let n = 0;
+  for (let i = 0; i < 7; i++) {
+    const x = new Date(Date.UTC(y, m - 1, d - p.dow + i)), k = x.toISOString().slice(0, 10);
+    if ((((data.log || {})[k] || {})[h.id] || 0) >= t) n++;
+  }
+  return n;
+}
 // data: the synced users/{uid}/habitTracker/data doc; device: {tz, sentDay, sent}
 function plan(data, device, now) {
   const p = localParts(device.tz || 'UTC', now);
@@ -29,6 +39,7 @@ function plan(data, device, now) {
     if (diff < 0 || diff >= WINDOW) return;
     const done = ((data.log || {})[p.date] || {})[h.id] || 0;
     if (done >= Math.max(1, h.target || 1)) return;
+    if (h.perWeek > 0 && weekDone(data, h, p) >= Math.min(7, h.perWeek)) return; // "N days a week": goal met
     const who = h.person && ((data.people || []).find(x => x.id === h.person) || {}).name;
     add('h' + h.id, `${h.emoji || ''} ${who ? who + ': ' : ''}${h.name}`.trim(), (h.target || 1) > 1 ? `Goal: ${+(+h.target).toFixed(2)}${unitText(h) ? ' ' + unitText(h) : ''}. Let's go!` : 'Time to check it off!', h.id);
   });

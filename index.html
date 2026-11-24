@@ -42,6 +42,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .dots span{width:10px;height:10px;border-radius:50%;background:var(--line)}
 .dots span.on{background:var(--ok)}
 .dots span.today{outline:2px solid var(--accent);outline-offset:1px}
+.dots span.fut{opacity:.45}
 h2{font-size:.85rem;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin:20px 0 8px}
 .later{opacity:.6}
 .fab{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;border:0;background:var(--accent);color:#fff;font-size:2rem;box-shadow:0 6px 20px rgba(0,0,0,.3)}
@@ -54,6 +55,7 @@ input,select{width:100%;font:inherit;padding:10px;border-radius:10px;border:1px 
 input,select{min-height:44px;-webkit-appearance:none;appearance:none}
 input[type=time]{display:block;text-align:left}
 .days{display:flex;gap:6px}
+.days[hidden]{display:none}
 .days label{margin:0;flex:1}
 .days input{display:none}
 .days span{display:block;text-align:center;padding:9px 0;border:1px solid var(--line);border-radius:10px;font-size:.85rem;color:var(--text)}
@@ -131,6 +133,8 @@ input[type=time]{display:block;text-align:left}
   <p class="progress" id="progress"></p>
   <button class="link" id="yBtn">Forgot to check something off? Edit yesterday</button>
   <div id="today"></div>
+  <h2 id="weekH" hidden>This week</h2>
+  <div id="week"></div>
   <h2 id="laterH" hidden>Not scheduled today</h2>
   <div id="later" class="later"></div>
   </div>
@@ -168,10 +172,12 @@ input[type=time]{display:block;text-align:left}
       <div><label>Reminder time</label><input id="fTime" type="time"></div>
     </div>
     <label>Name</label><input id="fName" required maxlength="40" placeholder="e.g. Read 10 pages">
-    <label>Repeat on</label>
-    <div class="days" id="fDays"></div>
+    <label>Repeat</label>
+    <select id="fFreq"><option value="0">On specific days</option><option value="1">1 day a week</option><option value="2">2 days a week</option><option value="3">3 days a week</option><option value="4">4 days a week</option><option value="5">5 days a week</option><option value="6">6 days a week</option></select>
+    <div class="days" id="fDays" style="margin-top:8px"></div>
+    <p class="note" id="fFreqNote" hidden>Do it on any days you like. Each day you check it off counts; hit the number within the week (Sun–Sat) to complete it.</p>
     <div class="two">
-      <div><label>Daily goal (amount)</label><input id="fTarget" type="number" inputmode="decimal" min="1" step="any" value="1"></div>
+      <div><label id="fTargetL">Daily goal (amount)</label><input id="fTarget" type="number" inputmode="decimal" min="1" step="any" value="1"></div>
       <div><label>Unit</label><select id="fUnit"></select></div>
     </div>
     <input id="fCustomUnit" maxlength="14" placeholder="Your unit, e.g. laps" hidden style="margin-top:8px">

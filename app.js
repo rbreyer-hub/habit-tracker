@@ -96,7 +96,29 @@ const fmt = n => +(+n).toFixed(2);
 const unitOf = h => h.unit === 'custom' ? (h.customUnit || '') : h.unit ? (UNITS[h.unit] ? UNITS[h.unit].abbr : h.unit) : '';
 const countOn = (h, key) => (state.log[key] && state.log[key][h.id]) || 0;
 const isDone = (h, key) => countOn(h, key) >= target(h);
-const scheduled = (h, d) => h.days.includes(d.getDay());
+const scheduled = (h, d) => !!perWeek(h) || h.days.includes(d.getDay());
+
+// ---------- "N days a week" habits ----------
+// perWeek > 0: do it on any days; each day the daily goal is met counts, and the habit is complete for
+// the calendar week (Sun–Sat) once N days are done. perWeek 0/absent: fixed days (h.days).
+const perWeek = h => h.perWeek > 0 ? Math.min(7, Math.round(h.perWeek)) : 0;
+const weekStart = d => { const s = new Date(d); s.setHours(0, 0, 0, 0); s.setDate(s.getDate() - s.getDay()); return s; };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+function weekDoneDays(h, d, from = '', to = '9999') { // days done in d's week, optionally limited to [from, to)
+  const s = weekStart(d); let n = 0;
+  for (let i = 0; i < 7; i++) { const k = keyOf(addDays(s, i)); if (k >= from && k < to && isDone(h, k)) n++; }
+  return n;
+}
+const weekMet = (h, d) => weekDoneDays(h, d) >= perWeek(h);
+// The week the habit was created in, if it started after Sunday: only counts if you still hit the goal.
+const partialFirstWeek = (h, d) => weekStart(d) < parseKey(habitStart(h));
+function weekStreak(h) { // consecutive weeks hitting the goal; the current week only counts once it's met
+  let s = 0;
+  for (let i = 0, d = weekStart(new Date()); i < 260; i++, d = addDays(d, -7)) {
+    if (weekMet(h, d)) s++; else if (i > 0) break;
+  }
+  return s;
+}
 
 const parseKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
 const goalLabel = g => g.months === 12 ? '1-year' : `${g.months}-month`;
@@ -105,6 +127,12 @@ function goalInfo(h) {
   const start = parseKey(g.start), end = new Date(start); end.setMonth(end.getMonth() + g.months);
   const today = new Date(); today.setHours(0, 0, 0, 0);
   let required = 0, done = 0;
+  if (perWeek(h)) { // N per week: one "required" day per weekly slot; extra days in a week don't count twice
+    const pw = perWeek(h), from = keyOf(start), to = keyOf(end);
+    required = Math.max(1, Math.round((end - start) / (7 * 864e5))) * pw;
+    for (let d = weekStart(start); d <= today && d < end; d = addDays(d, 7)) done += Math.min(pw, weekDoneDays(h, d, from, to));
+    return { done, required, end, left: Math.max(0, Math.ceil((end - today) / 864e5)) };
+  }
   for (const d = new Date(start); d < end; d.setDate(d.getDate() + 1)) if (scheduled(h, d)) required++;
   for (const d = new Date(start); d <= today; d.setDate(d.getDate() + 1)) if (scheduled(h, d) && isDone(h, keyOf(d))) done++;
   return { done, required: Math.max(1, required), end, left: Math.max(0, Math.ceil((end - today) / 864e5)) };
@@ -121,6 +149,7 @@ function setCount(h, n, key = keyOf(new Date())) {
 }
 
 function streak(h) {
+  if (perWeek(h)) return weekStreak(h);
   let s = 0;
   const d = new Date();
   for (let i = 0; i < 400; i++, d.setDate(d.getDate() - 1)) {
@@ -133,6 +162,11 @@ function streak(h) {
 
 function weekDots(h) {
   const out = [];
+  if (perWeek(h)) { // this calendar week, Sun–Sat
+    const s = weekStart(new Date()), t = keyOf(new Date());
+    for (let i = 0; i < 7; i++) { const k = keyOf(addDays(s, i)); out.push(`<span class="${isDone(h, k) ? 'on' : ''} ${k === t ? 'today' : ''} ${k > t ? 'fut' : ''}" title="${k}"></span>`); }
+    return out.join('');
+  }
   for (let i = 6; i >= 0; i--) {
     const d = new Date(); d.setDate(d.getDate() - i);
     out.push(`<span class="${isDone(h, keyOf(d)) ? 'on' : ''} ${i === 0 ? 'today' : ''}" title="${keyOf(d)}"></span>`);
@@ -141,9 +175,10 @@ function weekDots(h) {
 }
 
 function habitHTML(h, active) {
-  const key = keyOf(new Date()), c = countOn(h, key), t = target(h), done = isDone(h, key), st = streak(h);
-  const meta = [t > 1 ? `${fmt(c)}/${fmt(t)} ${unitOf(h)}`.trim() : '', h.time ? '⏰ ' + h.time : '', `🔥 ${st}`].filter(Boolean).join(' · ');
-  return `<div class="habit ${done ? 'done' : ''}" data-id="${h.id}">
+  const key = keyOf(new Date()), c = countOn(h, key), t = target(h), done = isDone(h, key), st = streak(h), pw = perWeek(h);
+  const wd = pw ? weekDoneDays(h, new Date()) : 0;
+  const meta = [pw ? (wd >= pw ? `✓ ${wd}/${pw} this week` : `${wd}/${pw} this week`) : '', t > 1 ? `${pw ? 'today ' : ''}${fmt(c)}/${fmt(t)} ${unitOf(h)}`.trim() : '', h.time ? '⏰ ' + h.time : '', `🔥 ${st}${pw ? ' wk' : ''}`].filter(Boolean).join(' · ');
+  return `<div class="habit ${done || (pw && wd >= pw) ? 'done' : ''}" data-id="${h.id}">
     <div class="row">
       <button class="check" data-act="toggle" aria-label="Toggle done">${done ? '✓' : h.emoji || ''}</button>
       <button class="info" data-act="edit"><div class="name">${esc(h.name)}</div><div class="meta">${meta || 'Tap ✓ when done'}</div></button>
@@ -194,11 +229,14 @@ function render() {
   renderQuote();
   renderPeople();
   const hs = mine();
-  const todays = hs.filter(h => scheduled(h, now));
-  const others = hs.filter(h => !scheduled(h, now));
+  const todays = hs.filter(h => !perWeek(h) && scheduled(h, now));
+  const weekly = hs.filter(h => perWeek(h));
+  const others = hs.filter(h => !perWeek(h) && !scheduled(h, now));
   const doneN = todays.filter(h => isDone(h, renderedDay)).length;
-  $('#progress').textContent = !hs.length ? `No habits yet${curPerson() ? ' for ' + personName(curPerson()) : ''}. Tap + to add the first one.` : todays.length ? `${doneN} of ${todays.length} done today${doneN === todays.length ? ' 🎉' : ''}` : 'Nothing scheduled today. Tap + to add a habit.';
+  $('#progress').textContent = !hs.length ? `No habits yet${curPerson() ? ' for ' + personName(curPerson()) : ''}. Tap + to add the first one.` : todays.length ? `${doneN} of ${todays.length} done today${doneN === todays.length ? ' 🎉' : ''}` : weekly.length ? 'No daily habits today. Check off any weekly ones you do below.' : 'Nothing scheduled today. Tap + to add a habit.';
   $('#today').innerHTML = todays.map(h => habitHTML(h, true)).join('');
+  $('#week').innerHTML = weekly.map(h => habitHTML(h, true)).join('');
+  $('#weekH').hidden = !weekly.length;
   $('#later').innerHTML = others.map(h => habitHTML(h, false)).join('');
   $('#laterH').hidden = !others.length;
   startCache = {};
@@ -233,11 +271,20 @@ function dayCounts(h, d) {
   let s = 0, dn = 0, part = false;
   hs.forEach(x => {
     if (!scheduled(x, d) || k < habitStart(x)) return;
+    if (perWeek(x) && !countOn(x, k)) return; // weekly habit not done this day: rest day, not a miss
     s++; if (isDone(x, k)) dn++; else if (countOn(x, k) > 0) part = true;
   });
   return { s, dn, part };
 }
 function dayStatus(h, d, today) {
+  if (h && perWeek(h)) { // done days green; unlogged days only count as missed if that week fell short
+    const k = keyOf(d);
+    if (k < habitStart(h) || d > today) return d > today ? 'fut' : 'na';
+    if (isDone(h, k)) return 'ok';
+    if (countOn(h, k) > 0) return 'part';
+    if (d.getTime() === today.getTime()) return 'now';
+    return addDays(weekStart(d), 7) <= today && !weekMet(h, d) && !partialFirstWeek(h, d) ? 'miss' : 'na';
+  }
   const { s, dn, part } = dayCounts(h, d);
   if (!s) return 'na';
   if (d > today) return 'fut';
@@ -251,6 +298,16 @@ function streakStats(h) {
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const hs = h ? [h] : mine();
   if (!hs.length) return { cur: 0, best: 0, ok: 0, rate: null };
+  if (h && perWeek(h)) { // streaks are counted in weeks that hit the goal
+    let cur = 0, best = 0, ok = 0, met = 0, tot = 0;
+    const thisWeek = weekStart(today).getTime();
+    for (let d = weekStart(parseKey(habitStart(h))); d <= today; d = addDays(d, 7)) {
+      ok += weekDoneDays(h, d);
+      if (weekMet(h, d)) { cur++; met++; tot++; best = Math.max(best, cur); }
+      else if (d.getTime() !== thisWeek && !partialFirstWeek(h, d)) { cur = 0; tot++; } // this week is still open
+    }
+    return { cur, best, ok, rate: tot ? Math.round(met / tot * 100) : null, wk: true };
+  }
   let cur = 0, best = 0, ok = 0, tot = 0;
   for (const d = parseKey(hs.map(habitStart).sort()[0]); d <= today; d.setDate(d.getDate() + 1)) {
     const c = dayCounts(h, d);
@@ -267,7 +324,7 @@ function renderHistory() {
   const m = new Date(today.getFullYear(), today.getMonth() + monthOffset, 1);
   const dim = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
   const st = streakStats(h);
-  const rows = h || mine().length < 2 ? '' : `<h2>By habit</h2>` + mine().map(x => { const s = streakStats(x); return `<div class="srow" data-h="${x.id}"><span>${esc(x.emoji || '')} ${esc(x.name)}</span><span>🔥 ${s.cur} · 🏅 ${s.best}</span></div>`; }).join('');
+  const rows = h || mine().length < 2 ? '' : `<h2>By habit</h2>` + mine().map(x => { const s = streakStats(x), u = s.wk ? ' wk' : ''; return `<div class="srow" data-h="${x.id}"><span>${esc(x.emoji || '')} ${esc(x.name)}</span><span>🔥 ${s.cur}${u} · 🏅 ${s.best}${u}</span></div>`; }).join('');
   let cells = '';
   for (let i = 0; i < m.getDay(); i++) cells += '<div></div>';
   for (let n = 1; n <= dim; n++) {
@@ -277,12 +334,12 @@ function renderHistory() {
   $('#histView').innerHTML = `
     <select id="histSel" class="hist-sel"><option value="all">All habits</option>${mine().map(x => `<option value="${x.id}" ${x.id === histHabit ? 'selected' : ''}>${esc(x.emoji || '')} ${esc(x.name)}</option>`).join('')}</select>
     <div class="stats4">
-      <div class="stat"><strong>🔥 ${st.cur}</strong><span>current streak</span></div>
-      <div class="stat"><strong>🏅 ${st.best}</strong><span>best streak</span></div>
+      <div class="stat"><strong>🔥 ${st.cur}</strong><span>current streak${st.wk ? ' (weeks)' : ''}</span></div>
+      <div class="stat"><strong>🏅 ${st.best}</strong><span>best streak${st.wk ? ' (weeks)' : ''}</span></div>
       <div class="stat"><strong>${st.ok}</strong><span>days done</span></div>
       <div class="stat"><strong>${st.rate === null ? '—' : st.rate + '%'}</strong><span>success rate</span></div>
     </div>
-    <p class="hint" style="margin:-6px 0 12px">${h ? "A day counts once you finish that day's full goal." : 'In All habits, a day counts when you finish at least one habit.'} Today stays open until midnight.</p>
+    <p class="hint" style="margin:-6px 0 12px">${h && perWeek(h) ? `A week (Sun–Sat) counts once you do it on ${perWeek(h)} day${perWeek(h) > 1 ? 's' : ''}; days off don't count against you.` : h ? "A day counts once you finish that day's full goal." : 'In All habits, a day counts when you finish at least one habit.'} Today stays open until midnight.</p>
     ${rows}
     <div class="wk-nav" style="margin-top:14px"><button id="mPrev" aria-label="Previous month">‹</button><b>${m.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</b><button id="mNext" aria-label="Next month" ${monthOffset >= 0 ? 'disabled' : ''}>›</button></div>
     <div class="cal"><div class="grid">${DAYS.map(x => `<div class="dh">${x}</div>`).join('')}${cells}</div>
@@ -353,7 +410,7 @@ function renderDay() {
     const c = countOn(h, dayKey), t = target(h), done = isDone(h, dayKey);
     return `<div class="habit ${done ? 'done' : ''}" data-id="${h.id}"><div class="row">
       <button class="check" data-dact="toggle" aria-label="Toggle done">${done ? '✓' : esc(h.emoji || '')}</button>
-      <div class="info"><div class="name">${esc(h.name)}</div><div class="meta">${t > 1 ? `${fmt(c)}/${fmt(t)} ${unitOf(h)}`.trim() : done ? 'Done' : 'Not done'}</div></div></div>
+      <div class="info"><div class="name">${esc(h.name)}</div><div class="meta">${[t > 1 ? `${fmt(c)}/${fmt(t)} ${unitOf(h)}`.trim() : done ? 'Done' : 'Not done', perWeek(h) ? `${weekDoneDays(h, d)}/${perWeek(h)} that week` : ''].filter(Boolean).join(' · ')}</div></div></div>
       ${t > 1 ? `<div class="bar"><i style="width:${Math.min(100, c / t * 100)}%"></i></div><div class="tools"><button data-dact="add">+${fmt(h.step || 10)} ${unitOf(h)}</button><button data-dact="sub">−${fmt(h.step || 10)}</button></div>` : ''}
     </div>`;
   }).join('') : '<p class="note">No habits were scheduled on this day.</p>';
@@ -393,7 +450,9 @@ function openHabit(h) {
   $('#fTimed').checked = h ? timedOf(h) : false;
   unitUI(false);
   $('#fGoal').value = h && h.goal ? h.goal.months : 0;
-  document.querySelectorAll('#fDays input').forEach(i => i.checked = h ? h.days.includes(+i.value) : true);
+  document.querySelectorAll('#fDays input').forEach(i => i.checked = h && !perWeek(h) ? h.days.includes(+i.value) : true);
+  $('#fFreq').value = h ? perWeek(h) : 0;
+  freqUI();
   $('#fDelete').hidden = !h;
   $('#fPerson').innerHTML = [['', 'Me'], ...(state.people || []).map(p => [p.id, `${p.emoji || ''} ${p.name}`.trim()])].map(([v, n]) => `<option value="${v}">${esc(n)}</option>`).join('');
   $('#fPerson').value = h ? personOf(h) : curPerson();
@@ -411,6 +470,12 @@ function unitUI(setDefault) {
 $('#fUnit').onchange = () => { unitUI(true); $('#fTimed').checked = ['minutes', 'hours'].includes($('#fUnit').value); };
 $('#fStep').oninput = () => unitUI(false);
 $('#fChips').onclick = e => { const b = e.target.closest('button'); if (b) { $('#fStep').value = b.dataset.p; unitUI(false); } };
+function freqUI() {
+  const weekly = +$('#fFreq').value > 0;
+  $('#fDays').hidden = weekly; $('#fFreqNote').hidden = !weekly;
+  $('#fTargetL').textContent = weekly ? 'Goal each day you do it' : 'Daily goal (amount)';
+}
+$('#fFreq').onchange = freqUI;
 $('#addBtn').onclick = () => openHabit(null);
 $('#fCancel').onclick = () => $('#habitDlg').close();
 $('#fDelete').onclick = () => {
@@ -426,7 +491,8 @@ $('#habitForm').onsubmit = () => {
     unit: unitVal, customUnit: unitVal === 'custom' ? $('#fCustomUnit').value.trim() : '',
     name: $('#fName').value.trim(), emoji: $('#fEmoji').value.trim(), time: $('#fTime').value,
     target: Math.max(1, parseFloat($('#fTarget').value) || 1), step: Math.max(0.1, parseFloat($('#fStep').value) || 10),
-    days: days.length ? days : [0, 1, 2, 3, 4, 5, 6],
+    perWeek: +$('#fFreq').value || 0,
+    days: days.length && !+$('#fFreq').value ? days : [0, 1, 2, 3, 4, 5, 6],
     person: $('#fPerson').value
   };
   if (!data.name) return;
@@ -507,7 +573,7 @@ function tick() {
   const hm = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
   const fire = (k, fn) => { if (!state.fired[k]) { state.fired[k] = 1; save(); fn(); } };
   state.habits.forEach(h => {
-    if (h.time && scheduled(h, now) && hm >= h.time && !isDone(h, today) && now - new Date(`${today}T${h.time}`) < 3600000)
+    if (h.time && scheduled(h, now) && hm >= h.time && !isDone(h, today) && !(perWeek(h) && weekMet(h, now)) && now - new Date(`${today}T${h.time}`) < 3600000)
       fire('h' + h.id, () => notify(`${h.emoji || ''} ${personOf(h) ? personName(personOf(h)) + ': ' : ''}${h.name}`.trim(), target(h) > 1 ? `Goal: ${fmt(target(h))}${unitOf(h) ? ' ' + unitOf(h) : ''}. Let's go!` : "Time to check it off!", h.id));
   });
   const m = state.settings.quoteMode;

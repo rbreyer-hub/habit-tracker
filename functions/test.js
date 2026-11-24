@@ -23,3 +23,11 @@ console.log('all logic tests passed');
 const d2 = { ...data, habits: [{ id: 'm', name: 'Meditate', emoji: '🧘', days: [1], time: '09:00', target: 30, unit: 'minutes' }] };
 assert.strictEqual(plan(d2, { tz: 'America/New_York' }, new Date('2026-11-16T14:00:00Z')).out[0].body, "Goal: 30 min. Let's go!");
 console.log('unit message ok');
+// "N days a week": reminders stop once the week's goal is met (week = Sun–Sat; 2026-11-15 is a Sunday)
+const wk = { ...data, habits: [{ id: 'w', name: 'Work out', emoji: '🏋️', days: [0,1,2,3,4,5,6], time: '09:00', target: 1, perWeek: 2 }] };
+const wkAt = (iso, log) => plan({ ...wk, log }, { tz: 'America/New_York' }, new Date(iso)).out.map(o => o.key);
+assert.deepStrictEqual(wkAt('2026-11-18T14:00:30Z', {}), ['hw'], 'weekly: none done yet => remind');
+assert.deepStrictEqual(wkAt('2026-11-18T14:00:30Z', { '2026-11-16': { w: 1 } }), ['hw'], 'weekly: 1/2 => remind');
+assert.deepStrictEqual(wkAt('2026-11-18T14:00:30Z', { '2026-11-15': { w: 1 }, '2026-11-17': { w: 1 } }), [], 'weekly: 2/2 => quiet');
+assert.deepStrictEqual(wkAt('2026-11-22T14:00:30Z', { '2026-11-20': { w: 1 }, '2026-11-21': { w: 1 } }), ['hw'], 'weekly: last week does not carry over');
+console.log('weekly logic ok');
