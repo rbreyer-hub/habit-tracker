@@ -12,7 +12,7 @@
     $('#acctBtn').textContent = user ? 'Sign out' : 'Sign in with Google';
   }
   const snapshotData = () => JSON.parse(JSON.stringify({
-    habits: state.habits, log: state.log,
+    habits: state.habits, log: state.log, people: state.people || [],
     quote: { mode: state.settings.quoteMode, time: state.settings.quoteTime, v: 2 }, updated: Date.now()
   }));
 
@@ -31,11 +31,19 @@
       log[day] = log[day] || {};
       Object.entries(m).forEach(([id, n]) => { const t = remap[id] || id; log[day][t] = Math.max(log[day][t] || 0, n); });
     });
-    return { habits: Object.values(byId), log, quote: cloud.quote };
+    // people: union by id, then by name (same kid added on two devices)
+    const people = [...(cloud.people || [])], pRemap = {};
+    (state.people || []).forEach(p => {
+      if (people.some(x => x.id === p.id)) return;
+      const same = people.find(x => x.name.trim().toLowerCase() === p.name.trim().toLowerCase());
+      if (same) pRemap[p.id] = same.id; else people.push(p);
+    });
+    const habits = Object.values(byId).map(h => h.person && pRemap[h.person] ? { ...h, person: pRemap[h.person] } : h);
+    return { habits, log, people, quote: cloud.quote };
   }
   function apply(d) {
     applying = true;
-    state.habits = d.habits || []; state.log = d.log || {};
+    state.habits = d.habits || []; state.log = d.log || {}; state.people = d.people || [];
     if (d.quote && (d.quote.v >= 2 || !state.settings.quoteMinuteMigrated)) { state.settings.quoteMode = d.quote.mode; state.settings.quoteTime = d.quote.time; }
     save(); applying = false; render();
   }

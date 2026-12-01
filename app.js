@@ -50,7 +50,7 @@ const pad = n => String(n).padStart(2, '0');
 
 function defaults() {
   return {
-    habits: [],
+    habits: [], people: [], person: '',
     log: {}, fired: {}, firedDay: '',
     settings: { quoteMode: 'minute', quoteTime: '08:00', notify: false, quoteMinuteMigrated: true }
   };
@@ -67,6 +67,11 @@ function load() {
   return defaults();
 }
 let state = load();
+// ---------- people (kids etc.): each habit has an optional `person` id; '' / missing = me ----------
+const personOf = h => h.person || '';
+const curPerson = () => (state.person && (state.people || []).some(p => p.id === state.person)) ? state.person : '';
+const mine = () => state.habits.filter(h => personOf(h) === curPerson()); // habits of the selected tab
+const personName = id => { const p = (state.people || []).find(x => x.id === id); return p ? p.name : ''; };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} if (window.cloudPush) window.cloudPush(); };
 
 let view = 'today', monthOffset = 0, histHabit = 'all', startCache = {};
@@ -187,10 +192,12 @@ function render() {
   renderedDay = keyOf(now);
   $('#date').textContent = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   renderQuote();
-  const todays = state.habits.filter(h => scheduled(h, now));
-  const others = state.habits.filter(h => !scheduled(h, now));
+  renderPeople();
+  const hs = mine();
+  const todays = hs.filter(h => scheduled(h, now));
+  const others = hs.filter(h => !scheduled(h, now));
   const doneN = todays.filter(h => isDone(h, renderedDay)).length;
-  $('#progress').textContent = !state.habits.length ? 'No habits yet. Tap + to add your first one.' : todays.length ? `${doneN} of ${todays.length} done today${doneN === todays.length ? ' 🎉' : ''}` : 'Nothing scheduled today. Tap + to add a habit.';
+  $('#progress').textContent = !hs.length ? `No habits yet${curPerson() ? ' for ' + personName(curPerson()) : ''}. Tap + to add the first one.` : todays.length ? `${doneN} of ${todays.length} done today${doneN === todays.length ? ' 🎉' : ''}` : 'Nothing scheduled today. Tap + to add a habit.';
   $('#today').innerHTML = todays.map(h => habitHTML(h, true)).join('');
   $('#later').innerHTML = others.map(h => habitHTML(h, false)).join('');
   $('#laterH').hidden = !others.length;
@@ -222,7 +229,7 @@ function habitStart(h) {
 }
 // ---------- streak calendar / history ----------
 function dayCounts(h, d) {
-  const k = keyOf(d), hs = h ? [h] : state.habits;
+  const k = keyOf(d), hs = h ? [h] : mine();
   let s = 0, dn = 0, part = false;
   hs.forEach(x => {
     if (!scheduled(x, d) || k < habitStart(x)) return;
@@ -242,7 +249,7 @@ function dayStatus(h, d, today) {
 // (so a habit you never do can't hold your overall streak at zero).
 function streakStats(h) {
   const today = new Date(); today.setHours(0, 0, 0, 0);
-  const hs = h ? [h] : state.habits;
+  const hs = h ? [h] : mine();
   if (!hs.length) return { cur: 0, best: 0, ok: 0, rate: null };
   let cur = 0, best = 0, ok = 0, tot = 0;
   for (const d = parseKey(hs.map(habitStart).sort()[0]); d <= today; d.setDate(d.getDate() + 1)) {
@@ -254,13 +261,13 @@ function streakStats(h) {
   return { cur, best, ok, rate: tot ? Math.round(ok / tot * 100) : null };
 }
 function renderHistory() {
-  if (histHabit !== 'all' && !state.habits.find(x => x.id === histHabit)) histHabit = 'all';
+  if (histHabit !== 'all' && !mine().find(x => x.id === histHabit)) histHabit = 'all';
   const h = histHabit === 'all' ? null : state.habits.find(x => x.id === histHabit);
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const m = new Date(today.getFullYear(), today.getMonth() + monthOffset, 1);
   const dim = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
   const st = streakStats(h);
-  const rows = h || state.habits.length < 2 ? '' : `<h2>By habit</h2>` + state.habits.map(x => { const s = streakStats(x); return `<div class="srow" data-h="${x.id}"><span>${esc(x.emoji || '')} ${esc(x.name)}</span><span>🔥 ${s.cur} · 🏅 ${s.best}</span></div>`; }).join('');
+  const rows = h || mine().length < 2 ? '' : `<h2>By habit</h2>` + mine().map(x => { const s = streakStats(x); return `<div class="srow" data-h="${x.id}"><span>${esc(x.emoji || '')} ${esc(x.name)}</span><span>🔥 ${s.cur} · 🏅 ${s.best}</span></div>`; }).join('');
   let cells = '';
   for (let i = 0; i < m.getDay(); i++) cells += '<div></div>';
   for (let n = 1; n <= dim; n++) {
@@ -268,7 +275,7 @@ function renderHistory() {
     cells += `<div class="d ${dayStatus(h, d, today)} ${d.getTime() === today.getTime() ? 'today' : ''}" title="${keyOf(d)}" ${d <= today ? `data-date="${keyOf(d)}"` : ''}>${n}</div>`;
   }
   $('#histView').innerHTML = `
-    <select id="histSel" class="hist-sel"><option value="all">All habits</option>${state.habits.map(x => `<option value="${x.id}" ${x.id === histHabit ? 'selected' : ''}>${esc(x.emoji || '')} ${esc(x.name)}</option>`).join('')}</select>
+    <select id="histSel" class="hist-sel"><option value="all">All habits</option>${mine().map(x => `<option value="${x.id}" ${x.id === histHabit ? 'selected' : ''}>${esc(x.emoji || '')} ${esc(x.name)}</option>`).join('')}</select>
     <div class="stats4">
       <div class="stat"><strong>🔥 ${st.cur}</strong><span>current streak</span></div>
       <div class="stat"><strong>🏅 ${st.best}</strong><span>best streak</span></div>
@@ -293,6 +300,47 @@ function setView(v) {
   render();
 }
 $('#tabToday').onclick = () => setView('today');
+
+// ---------- people tabs ----------
+function renderPeople() {
+  const ps = state.people || [], cur = curPerson();
+  $('#title').textContent = cur ? `${personName(cur)}'s habits` : 'Habits';
+  $('#people').innerHTML = [{ id: '', name: 'Me', emoji: '🙂' }, ...ps].map(p =>
+    `<button data-person="${p.id}" class="${p.id === cur ? 'on' : ''}" title="${p.id && p.id === cur ? 'Tap again to edit' : ''}">${esc(p.emoji || '')} ${esc(p.name)}</button>`).join('')
+    + '<button data-person="+" class="add" aria-label="Add person">＋ Person</button>';
+}
+let editingPerson = null;
+function openPerson(p) {
+  editingPerson = p ? p.id : null;
+  $('#pTitle').textContent = p ? 'Edit person' : 'Add person';
+  $('#pName').value = p ? p.name : '';
+  $('#pEmoji').value = p ? p.emoji || '' : '🧒';
+  $('#pDelete').hidden = !p;
+  $('#personDlg').showModal();
+}
+$('#people').onclick = e => {
+  const b = e.target.closest('[data-person]'); if (!b) return;
+  const id = b.dataset.person;
+  if (id === '+') return openPerson(null);
+  if (id && id === curPerson()) return openPerson(state.people.find(p => p.id === id));
+  state.person = id; histHabit = 'all'; save(); render();
+};
+$('#pCancel').onclick = () => $('#personDlg').close();
+$('#personForm').onsubmit = () => {
+  const name = $('#pName').value.trim(), emoji = $('#pEmoji').value.trim();
+  if (!name) return;
+  state.people = state.people || [];
+  if (editingPerson) Object.assign(state.people.find(p => p.id === editingPerson), { name, emoji });
+  else { const id = uid(); state.people.push({ id, name, emoji }); state.person = id; histHabit = 'all'; }
+  save(); render();
+};
+$('#pDelete').onclick = () => {
+  const n = state.habits.filter(h => personOf(h) === editingPerson).length;
+  if (!confirm(`Remove ${personName(editingPerson)}${n ? ` and their ${n} habit${n > 1 ? 's' : ''}` : ''}? This can't be undone.`)) return;
+  state.habits = state.habits.filter(h => personOf(h) !== editingPerson);
+  state.people = state.people.filter(p => p.id !== editingPerson);
+  state.person = ''; save(); render(); $('#personDlg').close();
+};
 $('#tabHist').onclick = () => setView('hist');
 
 // ---------- day editor (backdating) ----------
@@ -300,7 +348,7 @@ let dayKey = null;
 function renderDay() {
   const d = parseKey(dayKey);
   $('#dayTitle').textContent = d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
-  const hs = state.habits.filter(h => scheduled(h, d));
+  const hs = mine().filter(h => scheduled(h, d));
   $('#dayList').innerHTML = hs.length ? hs.map(h => {
     const c = countOn(h, dayKey), t = target(h), done = isDone(h, dayKey);
     return `<div class="habit ${done ? 'done' : ''}" data-id="${h.id}"><div class="row">
@@ -347,6 +395,9 @@ function openHabit(h) {
   $('#fGoal').value = h && h.goal ? h.goal.months : 0;
   document.querySelectorAll('#fDays input').forEach(i => i.checked = h ? h.days.includes(+i.value) : true);
   $('#fDelete').hidden = !h;
+  $('#fPerson').innerHTML = [['', 'Me'], ...(state.people || []).map(p => [p.id, `${p.emoji || ''} ${p.name}`.trim()])].map(([v, n]) => `<option value="${v}">${esc(n)}</option>`).join('');
+  $('#fPerson').value = h ? personOf(h) : curPerson();
+  $('#fPersonWrap').hidden = !(state.people || []).length;
   $('#habitDlg').showModal();
 }
 $('#fUnit').innerHTML = Object.entries(UNITS).map(([k, u]) => `<option value="${k}">${u.label}</option>`).join('');
@@ -375,13 +426,15 @@ $('#habitForm').onsubmit = () => {
     unit: unitVal, customUnit: unitVal === 'custom' ? $('#fCustomUnit').value.trim() : '',
     name: $('#fName').value.trim(), emoji: $('#fEmoji').value.trim(), time: $('#fTime').value,
     target: Math.max(1, parseFloat($('#fTarget').value) || 1), step: Math.max(0.1, parseFloat($('#fStep').value) || 10),
-    days: days.length ? days : [0, 1, 2, 3, 4, 5, 6]
+    days: days.length ? days : [0, 1, 2, 3, 4, 5, 6],
+    person: $('#fPerson').value
   };
   if (!data.name) return;
   const months = +$('#fGoal').value, old = editingId && state.habits.find(h => h.id === editingId).goal;
   data.goal = !months ? null : (old && old.months === months ? old : { months, start: keyOf(new Date()) });
   if (editingId) Object.assign(state.habits.find(h => h.id === editingId), data);
   else state.habits.push({ id: uid(), ...data, created: keyOf(new Date()) });
+  if (data.person !== curPerson()) state.person = data.person; // follow the habit to its person's tab
   save(); render();
 };
 
@@ -455,7 +508,7 @@ function tick() {
   const fire = (k, fn) => { if (!state.fired[k]) { state.fired[k] = 1; save(); fn(); } };
   state.habits.forEach(h => {
     if (h.time && scheduled(h, now) && hm >= h.time && !isDone(h, today) && now - new Date(`${today}T${h.time}`) < 3600000)
-      fire('h' + h.id, () => notify(`${h.emoji || ''} ${h.name}`.trim(), target(h) > 1 ? `Goal: ${fmt(target(h))}${unitOf(h) ? ' ' + unitOf(h) : ''}. Let's go!` : "Time to check it off!", h.id));
+      fire('h' + h.id, () => notify(`${h.emoji || ''} ${personOf(h) ? personName(personOf(h)) + ': ' : ''}${h.name}`.trim(), target(h) > 1 ? `Goal: ${fmt(target(h))}${unitOf(h) ? ' ' + unitOf(h) : ''}. Let's go!` : "Time to check it off!", h.id));
   });
   const m = state.settings.quoteMode;
   if (m === 'hourly' && now.getMinutes() < 5) fire('qh' + now.getHours(), () => { const [t, a] = currentQuote(); notify('Motivation', `${t} — ${a}`, 'quote'); });

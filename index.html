@@ -110,15 +110,21 @@ input[type=time]{display:block;text-align:left}
 .goal.won{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--text);font-weight:600}
 .goal.won button{background:var(--warn);color:#fff;border:0;border-radius:10px;padding:8px 12px;font-weight:600}
 .note{font-size:.8rem;color:var(--mute);margin-top:8px}
+.people{display:flex;gap:6px;overflow-x:auto;margin:0 0 10px;padding-bottom:2px;scrollbar-width:none}
+.people::-webkit-scrollbar{display:none}
+.people button{flex:none;padding:8px 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-weight:600;white-space:nowrap}
+.people button.on{background:var(--text);border-color:var(--text);color:var(--bg)}
+.people button.add{border-style:dashed;color:var(--mute)}
 </style>
 </head>
 <body>
 <main>
   <header>
-    <div><h1>Habits</h1><div class="date" id="date"></div><div class="date" id="syncStatus"></div></div>
+    <div><h1 id="title">Habits</h1><div class="date" id="date"></div><div class="date" id="syncStatus"></div></div>
     <button class="icon-btn" id="settingsBtn" aria-label="Settings">⚙️</button>
   </header>
   <button class="pill" id="timerPill" hidden></button>
+  <nav class="people" id="people"></nav>
   <nav class="tabs"><button id="tabToday" class="on">Today</button><button id="tabHist">History</button></nav>
   <div id="todayView">
   <section class="quote" id="quote" hidden><p id="qText"></p><small><span id="qAuthor"></span><button id="qNext">New quote</button></small></section>
@@ -172,6 +178,7 @@ input[type=time]{display:block;text-align:left}
     <label>Quick-add step</label>
     <input id="fStep" type="number" inputmode="decimal" min="0.1" step="any" value="10">
     <div class="chips" id="fChips"></div>
+    <div id="fPersonWrap" hidden><label>Whose habit</label><select id="fPerson"></select></div>
     <label class="chk"><input type="checkbox" id="fTimed"> Needs a timer (adds a ⏱ button on the card)</label>
     <p class="note">A goal of 1 is a simple check. A bigger goal (50 reps, 30 minutes…) shows progress with quick-add buttons.</p>
     <label>Long-term challenge</label>
@@ -180,6 +187,22 @@ input[type=time]{display:block;text-align:left}
     <div class="actions">
       <button type="button" class="danger" id="fDelete" hidden>Delete</button>
       <button type="button" id="fCancel">Cancel</button>
+      <button class="primary" type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="personDlg">
+  <form method="dialog" id="personForm">
+    <h3 id="pTitle" style="margin:0">Add person</h3>
+    <div class="two">
+      <div><label>Emoji</label><input id="pEmoji" maxlength="4"></div>
+      <div><label>Name</label><input id="pName" required maxlength="20" placeholder="e.g. Emma"></div>
+    </div>
+    <p class="note">Track someone else's habits (like your kids) on their own tab. Everything saves to your account.</p>
+    <div class="actions">
+      <button type="button" class="danger" id="pDelete" hidden>Remove</button>
+      <button type="button" id="pCancel">Cancel</button>
       <button class="primary" type="submit">Save</button>
     </div>
   </form>
@@ -206,8 +229,8 @@ input[type=time]{display:block;text-align:left}
 <script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-messaging-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="app.js?v=17"></script>
-<script src="sync.js?v=3"></script>
+<script src="app.js?v=18"></script>
+<script src="sync.js?v=4"></script>
 <script src="push.js?v=1"></script>
 <script src="timer.js?v=2"></script>
 <script src="update.js?v=1"></script>
