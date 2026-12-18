@@ -19,6 +19,18 @@
     return Math.min(MAXMIN, Math.max(1, Math.round(m)));
   }
 
+  // Quick-pick buttons count up in multiples of one interval: what you last typed, else the habit's quick-add step.
+  function defaultBase(h) {
+    if (h.timerBase) return h.timerBase;
+    if (target(h) <= 1) return 5;
+    const step = h.step || 10;
+    return Math.min(MAXMIN, Math.max(1, Math.round(h.unit === 'hours' ? step * 60 : step)));
+  }
+  function renderChips() {
+    $('#tChips').innerHTML = [1, 2, 3, 4, 5, 6].map(i => i * T.base).filter(m => m <= MAXMIN)
+      .map(m => `<button type="button" data-m="${m}" class="${m * 60 === T.total ? 'on' : ''}">${m}</button>`).join('');
+  }
+
   // ----- audio / alarm -----
   function ensureAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) {} }
   function beep() {
@@ -76,20 +88,22 @@
 
   // ----- actions -----
   function openDialog() { if (!dlg().open) dlg().showModal(); }
+  const clampMin = m => Math.min(MAXMIN, Math.max(1, Math.round(m)));
+  // Doesn't touch the input, so it can be cleared and retyped.
   function setMinutes(m) {
-    m = Math.min(MAXMIN, Math.max(1, Math.round(m) || 10));
-    T.total = T.left = m * 60; persist(); $('#tMin').value = m; renderTime();
-    document.querySelectorAll('#tChips button').forEach(b => b.classList.toggle('on', +b.dataset.m === m));
+    T.total = T.left = clampMin(m) * 60; persist(); renderTime(); renderChips();
   }
   window.openTimer = function (h) {
     if (T && T.id !== h.id && T.state !== 'idle' && !confirm('A timer for another habit is in progress. Replace it?')) return;
     if (!T || T.id !== h.id) { const m = defaultMin(h); T = { id: h.id, state: 'idle', total: m * 60, left: m * 60 }; persist(); }
+    if (!T.base) { T.base = defaultBase(h); persist(); }
     $('#tMin').value = Math.round(T.total / 60);
-    render(); setMinutes(Math.round(T.total / 60)); openDialog();
+    render(); renderChips(); openDialog();
   };
   function start() {
     ensureAudio();
-    const h = habit(), m = Math.min(MAXMIN, Math.max(1, Math.round(parseFloat($('#tMin').value)) || 10));
+    const h = habit(), m = clampMin(parseFloat($('#tMin').value) || T.total / 60);
+    $('#tMin').value = m;
     T.total = T.left = m * 60; T.endAt = Date.now() + T.left * 1000; T.state = 'running';
     h.timerMin = m; save(); persist(); lockScreen(); render();
   }
@@ -121,9 +135,16 @@
     else if (a === 'cancel') cancel(); else if (a === 'log') { complete(); render(); } else if (a === 'undo') undo();
     else if (a === 'restart') { T.state = 'idle'; T.left = T.total; T.credited = false; persist(); render(); }
   };
-  $('#tMin').oninput = () => { if (T && T.state === 'idle') setMinutes(parseFloat($('#tMin').value)); };
-  $('#tChips').innerHTML = [5, 10, 15, 20, 30, 45, 60].map(m => `<button type="button" data-m="${m}">${m}</button>`).join('');
-  $('#tChips').onclick = e => { const b = e.target.closest('button'); if (b && T && T.state === 'idle') setMinutes(+b.dataset.m); };
+  $('#tMin').oninput = () => {
+    const h = habit(), v = parseFloat($('#tMin').value);
+    if (!h || T.state !== 'idle' || !(v >= 1)) return; // empty or partial entry: leave it alone
+    T.base = h.timerBase = clampMin(v); save(); setMinutes(v);
+  };
+  $('#tMin').onchange = () => { if (T) $('#tMin').value = Math.round(T.total / 60); };
+  $('#tChips').onclick = e => {
+    const b = e.target.closest('button');
+    if (b && T && T.state === 'idle') { setMinutes(+b.dataset.m); $('#tMin').value = b.dataset.m; }
+  };
   $('#tClose').onclick = () => { stopAlarm(); dlg().close(); };
   dlg().addEventListener('close', () => { stopAlarm(); updatePill(); });
   $('#timerPill').onclick = () => { render(); openDialog(); };
