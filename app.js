@@ -611,3 +611,8 @@ $('#refreshBtn').onclick = async () => {
   } catch (e) {}
   location.replace(location.pathname + '?r=' + Date.now().toString(36) + location.hash);
 };
+
+// Lock the page behind an open dialog (fallback for browsers without :has)
+document.querySelectorAll('dialog').forEach(d => {
+  new MutationObserver(() => document.documentElement.style.overflow = document.querySelector('dialog[open]') ? 'hidden' : '').observe(d, { attributes: true, attributeFilter: ['open'] });
+});
