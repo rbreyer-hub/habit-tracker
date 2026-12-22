@@ -192,6 +192,7 @@ function habitHTML(h, active) {
     ${t > 1 ? `<div class="bar"><i style="width:${Math.min(100, c / t * 100)}%"></i></div>` : ''}
     ${goalHTML(h)}
     <div class="tools">
+      ${active && pw ? `<button data-act="logwo" class="logwo ${done ? 'on' : ''}">${done ? '✓ Logged today · tap to undo' : '＋ Log workout today'}</button>` : ''}
       ${active && timedOf(h) ? '<button data-act="timer" class="timer-btn" aria-label="Start timer">⏱</button>' : ''}
       ${active && t > 1 ? `<button data-act="add">${sess(h) > 1 ? (done ? '✓ All sets done' : `✓ Log set ${setsDone(h, key) + 1}/${sess(h)} (+${fmt(stepOf(h))} ${unitOf(h)})`) : `+${fmt(stepOf(h))} ${unitOf(h)}`}</button><button data-act="sub">${sess(h) > 1 ? 'Undo set' : '−' + fmt(stepOf(h))}</button>` : ''}
       <div class="dots">${weekDots(h)}</div>
@@ -255,7 +256,7 @@ document.addEventListener('click', e => {
   const h = state.habits.find(x => x.id === btn.closest('.habit').dataset.id);
   const c = countOn(h, keyOf(new Date()));
   const act = btn.dataset.act;
-  if (act === 'toggle') setCount(h, isDone(h, keyOf(new Date())) ? 0 : target(h));
+  if (act === 'toggle' || act === 'logwo') setCount(h, isDone(h, keyOf(new Date())) ? 0 : target(h));
   else if (act === 'add') setCount(h, c + stepOf(h));
   else if (act === 'sub') setCount(h, c - stepOf(h));
   else if (act === 'edit') openHabit(h);
