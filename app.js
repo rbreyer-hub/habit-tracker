@@ -417,6 +417,7 @@ function renderDay() {
     return `<div class="habit ${done ? 'done' : ''}" data-id="${h.id}"><div class="row">
       <button class="check" data-dact="toggle" aria-label="Toggle done">${done ? '✓' : esc(h.emoji || '')}</button>
       <div class="info"><div class="name">${esc(h.name)}</div><div class="meta">${[sess(h) > 1 ? `${setsDone(h, dayKey)}/${sess(h)} sets · ${fmt(c)}/${fmt(t)} ${unitOf(h)}`.replace(/ +/g, ' ') : t > 1 ? `${fmt(c)}/${fmt(t)} ${unitOf(h)}`.trim() : done ? 'Done' : 'Not done', perWeek(h) ? `${weekDoneDays(h, d)}/${perWeek(h)} that week` : ''].filter(Boolean).join(' · ')}</div></div></div>
+      ${sess(h) > 1 ? `<div class="sets edit">${Array.from({ length: sess(h) }, (_, i) => `<span data-dact="set" data-i="${i}" class="${i < setsDone(h, dayKey) ? 'on' : ''}">${i + 1}</span>`).join('')}</div><p class="hint" style="margin:6px 0 0">Tap a set to mark it done (or tap the last done set to undo).</p>` : ''}
       ${t > 1 ? `<div class="bar"><i style="width:${Math.min(100, c / t * 100)}%"></i></div><div class="tools"><button data-dact="add">${sess(h) > 1 ? 'Log set' : ''} +${fmt(stepOf(h))} ${unitOf(h)}</button><button data-dact="sub">${sess(h) > 1 ? 'Undo set' : '−' + fmt(stepOf(h))}</button></div>` : ''}
     </div>`;
   }).join('') : '<p class="note">No habits were scheduled on this day.</p>';
@@ -429,7 +430,8 @@ $('#dayList').addEventListener('click', e => {
   const b = e.target.closest('[data-dact]'); if (!b) return;
   const h = state.habits.find(x => x.id === b.closest('.habit').dataset.id), c = countOn(h, dayKey);
   const a = b.dataset.dact;
-  if (a === 'toggle') setCount(h, isDone(h, dayKey) ? 0 : target(h), dayKey);
+  if (a === 'set') { const n = +b.dataset.i + 1; setCount(h, (n === setsDone(h, dayKey) ? n - 1 : n) * per(h), dayKey); }
+  else if (a === 'toggle') setCount(h, isDone(h, dayKey) ? 0 : target(h), dayKey);
   else if (a === 'add') setCount(h, c + stepOf(h), dayKey);
   else if (a === 'sub') setCount(h, c - stepOf(h), dayKey);
   renderDay();

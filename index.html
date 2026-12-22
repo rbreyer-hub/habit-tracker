@@ -110,6 +110,7 @@ input[type=time]{display:block;text-align:left}
 .chips button{padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:var(--bg);font-weight:600;min-height:34px}
 .chips button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .sets{display:flex;gap:6px;margin-top:10px}.sets span{flex:1;height:8px;border-radius:4px;background:rgba(128,128,128,.25)}.sets span.on{background:var(--ok)}
+.sets.edit span{height:30px;line-height:30px;text-align:center;font-size:.85rem;font-weight:600;cursor:pointer;color:var(--mute)}.sets.edit span.on{color:#fff}
 .goal{margin-top:12px;font-size:.82rem;color:var(--mute)}
 .goal .bar i{background:var(--warn)}
 .goal.won{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--text);font-weight:600}
@@ -239,7 +240,7 @@ input[type=time]{display:block;text-align:left}
 <script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-messaging-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="app.js?v=21"></script>
+<script src="app.js?v=22"></script>
 <script src="sync.js?v=4"></script>
 <script src="push.js?v=1"></script>
 <script src="timer.js?v=5"></script>
