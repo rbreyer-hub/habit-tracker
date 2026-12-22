@@ -128,7 +128,7 @@ input[type=time]{display:block;text-align:left}
 <main>
   <header>
     <div><h1 id="title">Habits</h1><div class="date" id="date"></div><div class="date" id="syncStatus"></div></div>
-    <button class="icon-btn" id="settingsBtn" aria-label="Settings">⚙️</button>
+    <div style="display:flex;gap:8px"><button class="icon-btn" id="refreshBtn" aria-label="Refresh app" title="Get the latest version">🔄</button><button class="icon-btn" id="settingsBtn" aria-label="Settings">⚙️</button></div>
   </header>
   <button class="pill" id="timerPill" hidden></button>
   <nav class="people" id="people"></nav>
@@ -241,7 +241,7 @@ input[type=time]{display:block;text-align:left}
 <script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-messaging-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="app.js?v=24"></script>
+<script src="app.js?v=25"></script>
 <script src="sync.js?v=4"></script>
 <script src="push.js?v=1"></script>
 <script src="timer.js?v=5"></script>

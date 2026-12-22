@@ -601,3 +601,13 @@ document.addEventListener('visibilitychange', () => {
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 render(); tick();
+
+// ---------- manual refresh (home-screen apps can hold on to old files) ----------
+$('#refreshBtn').onclick = async () => {
+  const b = $('#refreshBtn'); b.disabled = true; b.textContent = '⏳';
+  try { // data lives in localStorage / Firestore, so clearing caches and the service worker loses nothing
+    if ('serviceWorker' in navigator) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+    if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
+  } catch (e) {}
+  location.replace(location.pathname + '?r=' + Date.now().toString(36) + location.hash);
+};
