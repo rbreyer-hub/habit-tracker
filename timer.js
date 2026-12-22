@@ -95,7 +95,7 @@
   }
   window.openTimer = function (h) {
     if (T && T.id !== h.id && T.state !== 'idle' && !confirm('A timer for another habit is in progress. Replace it?')) return;
-    if (!T || T.id !== h.id) { const m = defaultMin(h); T = { id: h.id, state: 'idle', total: m * 60, left: m * 60 }; persist(); }
+    if (!T || T.id !== h.id || T.state === 'idle') { const m = defaultMin(h); T = { id: h.id, state: 'idle', total: m * 60, left: m * 60 }; persist(); }
     if (!T.base) { T.base = defaultBase(h); persist(); }
     $('#tMin').value = Math.round(T.total / 60);
     render(); renderChips(); openDialog();
