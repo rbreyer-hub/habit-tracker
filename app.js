@@ -1,4 +1,12 @@
 const $ = s => document.querySelector(s);
+// Open dialogs without auto-focusing their first field (that pops the keyboard); fields focus only when tapped.
+const _showModal = HTMLDialogElement.prototype.showModal;
+HTMLDialogElement.prototype.showModal = function () {
+  this.tabIndex = -1; this.setAttribute('autofocus', '');
+  _showModal.call(this);
+  const f = document.activeElement;
+  if (f && f !== this && this.contains(f) && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) { f.blur(); this.focus({ preventScroll: true }); }
+};
 const KEY = 'habit-tracker-v1';
 const DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const QUOTES = [
