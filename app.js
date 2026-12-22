@@ -468,7 +468,7 @@ function openHabit(h) {
   $('#fTimed').checked = h ? timedOf(h) : false;
   unitUI(false);
   $('#fGoal').value = h && h.goal ? h.goal.months : 0;
-  document.querySelectorAll('#fDays input').forEach(i => i.checked = h && !perWeek(h) ? h.days.includes(+i.value) : true);
+  document.querySelectorAll('#fDays input').forEach(i => i.checked = h ? (!perWeek(h) && h.days.includes(+i.value)) : false);
   $('#fFreq').value = h ? perWeek(h) : 0;
   freqUI();
   $('#fDelete').hidden = !h;

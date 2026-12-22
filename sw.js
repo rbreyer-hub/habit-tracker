@@ -7,8 +7,8 @@ firebase.messaging().onBackgroundMessage(p => {
   return self.registration.showNotification(d.title || 'Habit Tracker', { body: d.body || '', tag: d.tag, icon: 'icon-192.png', badge: 'icon-192.png' });
 });
 
-const CACHE = 'habits-v34';
-const FILES = ['./', 'index.html', 'app.js?v=28', 'sync.js?v=4', 'push.js?v=1', 'timer.js?v=5', 'update.js?v=1', 'firebase-config.js', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
+const CACHE = 'habits-v35';
+const FILES = ['./', 'index.html', 'app.js?v=29', 'sync.js?v=4', 'push.js?v=1', 'timer.js?v=5', 'update.js?v=1', 'firebase-config.js', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))));
 self.addEventListener('fetch', e => {
