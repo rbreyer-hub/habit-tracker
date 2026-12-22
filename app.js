@@ -79,7 +79,11 @@ let renderedDay = keyOf(new Date());
 let quoteShift = 0;
 let editingId = null;
 
-const target = h => Math.max(1, h.target || 1);
+const per = h => Math.max(1, h.target || 1);                 // amount for one session (e.g. 10 reps)
+const sess = h => Math.max(1, Math.round(h.sessions || 1));  // sessions per day (e.g. 2 times a day)
+const target = h => per(h) * sess(h);                        // total needed in a day to complete the habit
+const stepOf = h => sess(h) > 1 ? per(h) : (h.step || 10);   // multi-session: one tap logs one session
+const setsDone = (h, key) => Math.min(sess(h), Math.floor(countOn(h, key) / per(h) + 1e-9));
 const UNITS = {
   reps:    { label: 'Reps / times', abbr: 'reps',   presets: [5, 10, 20, 25] },
   minutes: { label: 'Minutes',      abbr: 'min',    presets: [5, 10, 15, 30] },
@@ -177,17 +181,19 @@ function weekDots(h) {
 function habitHTML(h, active) {
   const key = keyOf(new Date()), c = countOn(h, key), t = target(h), done = isDone(h, key), st = streak(h), pw = perWeek(h);
   const wd = pw ? weekDoneDays(h, new Date()) : 0;
-  const meta = [pw ? (wd >= pw ? `✓ ${wd}/${pw} this week` : `${wd}/${pw} this week`) : '', t > 1 ? `${pw ? 'today ' : ''}${fmt(c)}/${fmt(t)} ${unitOf(h)}`.trim() : '', h.time ? '⏰ ' + h.time : '', `🔥 ${st}${pw ? ' wk' : ''}`].filter(Boolean).join(' · ');
+  const setTxt = sess(h) > 1 ? `Set ${Math.min(sess(h), setsDone(h, key) + (done ? 0 : 1))} of ${sess(h)} · ${fmt(per(h))} ${unitOf(h)} each · ${fmt(c)}/${fmt(t)}`.replace(/ +/g, ' ') : '';
+  const meta = [pw ? (wd >= pw ? `✓ ${wd}/${pw} this week` : `${wd}/${pw} this week`) : '', setTxt ? (pw ? 'today ' : '') + setTxt : t > 1 ? `${pw ? 'today ' : ''}${fmt(c)}/${fmt(t)} ${unitOf(h)}`.trim() : '', h.time ? '⏰ ' + h.time : '', `🔥 ${st}${pw ? ' wk' : ''}`].filter(Boolean).join(' · ');
   return `<div class="habit ${done || (pw && wd >= pw) ? 'done' : ''}" data-id="${h.id}">
     <div class="row">
       <button class="check" data-act="toggle" aria-label="Toggle done">${done ? '✓' : h.emoji || ''}</button>
       <button class="info" data-act="edit"><div class="name">${esc(h.name)}</div><div class="meta">${meta || 'Tap ✓ when done'}</div></button>
     </div>
+    ${sess(h) > 1 ? `<div class="sets">${Array.from({ length: sess(h) }, (_, i) => `<span class="${i < setsDone(h, key) ? 'on' : ''}"></span>`).join('')}</div>` : ''}
     ${t > 1 ? `<div class="bar"><i style="width:${Math.min(100, c / t * 100)}%"></i></div>` : ''}
     ${goalHTML(h)}
     <div class="tools">
       ${active && timedOf(h) ? '<button data-act="timer" class="timer-btn" aria-label="Start timer">⏱</button>' : ''}
-      ${active && t > 1 ? `<button data-act="add">+${fmt(h.step || 10)} ${unitOf(h)}</button><button data-act="sub">−${fmt(h.step || 10)}</button>` : ''}
+      ${active && t > 1 ? `<button data-act="add">${sess(h) > 1 ? (done ? '✓ All sets done' : `✓ Log set ${setsDone(h, key) + 1}/${sess(h)} (+${fmt(stepOf(h))} ${unitOf(h)})`) : `+${fmt(stepOf(h))} ${unitOf(h)}`}</button><button data-act="sub">${sess(h) > 1 ? 'Undo set' : '−' + fmt(stepOf(h))}</button>` : ''}
       <div class="dots">${weekDots(h)}</div>
     </div>
   </div>`;
@@ -250,8 +256,8 @@ document.addEventListener('click', e => {
   const c = countOn(h, keyOf(new Date()));
   const act = btn.dataset.act;
   if (act === 'toggle') setCount(h, isDone(h, keyOf(new Date())) ? 0 : target(h));
-  else if (act === 'add') setCount(h, c + (h.step || 10));
-  else if (act === 'sub') setCount(h, c - (h.step || 10));
+  else if (act === 'add') setCount(h, c + stepOf(h));
+  else if (act === 'sub') setCount(h, c - stepOf(h));
   else if (act === 'edit') openHabit(h);
   else if (act === 'timer' && window.openTimer) window.openTimer(h);
   else if (act === 'newgoal') { h.goal = { months: h.goal.months, start: keyOf(new Date()) }; save(); render(); }
@@ -410,8 +416,8 @@ function renderDay() {
     const c = countOn(h, dayKey), t = target(h), done = isDone(h, dayKey);
     return `<div class="habit ${done ? 'done' : ''}" data-id="${h.id}"><div class="row">
       <button class="check" data-dact="toggle" aria-label="Toggle done">${done ? '✓' : esc(h.emoji || '')}</button>
-      <div class="info"><div class="name">${esc(h.name)}</div><div class="meta">${[t > 1 ? `${fmt(c)}/${fmt(t)} ${unitOf(h)}`.trim() : done ? 'Done' : 'Not done', perWeek(h) ? `${weekDoneDays(h, d)}/${perWeek(h)} that week` : ''].filter(Boolean).join(' · ')}</div></div></div>
-      ${t > 1 ? `<div class="bar"><i style="width:${Math.min(100, c / t * 100)}%"></i></div><div class="tools"><button data-dact="add">+${fmt(h.step || 10)} ${unitOf(h)}</button><button data-dact="sub">−${fmt(h.step || 10)}</button></div>` : ''}
+      <div class="info"><div class="name">${esc(h.name)}</div><div class="meta">${[sess(h) > 1 ? `${setsDone(h, dayKey)}/${sess(h)} sets · ${fmt(c)}/${fmt(t)} ${unitOf(h)}`.replace(/ +/g, ' ') : t > 1 ? `${fmt(c)}/${fmt(t)} ${unitOf(h)}`.trim() : done ? 'Done' : 'Not done', perWeek(h) ? `${weekDoneDays(h, d)}/${perWeek(h)} that week` : ''].filter(Boolean).join(' · ')}</div></div></div>
+      ${t > 1 ? `<div class="bar"><i style="width:${Math.min(100, c / t * 100)}%"></i></div><div class="tools"><button data-dact="add">${sess(h) > 1 ? 'Log set' : ''} +${fmt(stepOf(h))} ${unitOf(h)}</button><button data-dact="sub">${sess(h) > 1 ? 'Undo set' : '−' + fmt(stepOf(h))}</button></div>` : ''}
     </div>`;
   }).join('') : '<p class="note">No habits were scheduled on this day.</p>';
 }
@@ -424,8 +430,8 @@ $('#dayList').addEventListener('click', e => {
   const h = state.habits.find(x => x.id === b.closest('.habit').dataset.id), c = countOn(h, dayKey);
   const a = b.dataset.dact;
   if (a === 'toggle') setCount(h, isDone(h, dayKey) ? 0 : target(h), dayKey);
-  else if (a === 'add') setCount(h, c + (h.step || 10), dayKey);
-  else if (a === 'sub') setCount(h, c - (h.step || 10), dayKey);
+  else if (a === 'add') setCount(h, c + stepOf(h), dayKey);
+  else if (a === 'sub') setCount(h, c - stepOf(h), dayKey);
   renderDay();
 });
 $('#dayClose').onclick = () => $('#dayDlg').close();
@@ -443,7 +449,8 @@ function openHabit(h) {
   $('#fName').value = h ? h.name : '';
   $('#fEmoji').value = h ? h.emoji : '✅';
   $('#fTime').value = h ? h.time : '';
-  $('#fTarget').value = h ? target(h) : 1;
+  $('#fTarget').value = h ? per(h) : 1;
+  $('#fSessions').value = h ? sess(h) : 1;
   $('#fStep').value = h ? fmt(h.step || 10) : 10;
   $('#fUnit').value = h && h.unit ? h.unit : 'reps';
   $('#fCustomUnit').value = h && h.customUnit || '';
@@ -473,7 +480,7 @@ $('#fChips').onclick = e => { const b = e.target.closest('button'); if (b) { $('
 function freqUI() {
   const weekly = +$('#fFreq').value > 0;
   $('#fDays').hidden = weekly; $('#fFreqNote').hidden = !weekly;
-  $('#fTargetL').textContent = weekly ? 'Goal each day you do it' : 'Daily goal (amount)';
+  $('#fTargetL').textContent = weekly ? 'Amount each day you do it' : 'Amount each time';
 }
 $('#fFreq').onchange = freqUI;
 $('#addBtn').onclick = () => openHabit(null);
@@ -490,7 +497,7 @@ $('#habitForm').onsubmit = () => {
     timed: $('#fTimed').checked,
     unit: unitVal, customUnit: unitVal === 'custom' ? $('#fCustomUnit').value.trim() : '',
     name: $('#fName').value.trim(), emoji: $('#fEmoji').value.trim(), time: $('#fTime').value,
-    target: Math.max(1, parseFloat($('#fTarget').value) || 1), step: Math.max(0.1, parseFloat($('#fStep').value) || 10),
+    target: Math.max(1, parseFloat($('#fTarget').value) || 1), sessions: Math.max(1, Math.min(24, Math.round(parseFloat($('#fSessions').value) || 1))), step: Math.max(0.1, parseFloat($('#fStep').value) || 10),
     perWeek: +$('#fFreq').value || 0,
     days: days.length && !+$('#fFreq').value ? days : [0, 1, 2, 3, 4, 5, 6],
     person: $('#fPerson').value
@@ -574,7 +581,7 @@ function tick() {
   const fire = (k, fn) => { if (!state.fired[k]) { state.fired[k] = 1; save(); fn(); } };
   state.habits.forEach(h => {
     if (h.time && scheduled(h, now) && hm >= h.time && !isDone(h, today) && !(perWeek(h) && weekMet(h, now)) && now - new Date(`${today}T${h.time}`) < 3600000)
-      fire('h' + h.id, () => notify(`${h.emoji || ''} ${personOf(h) ? personName(personOf(h)) + ': ' : ''}${h.name}`.trim(), target(h) > 1 ? `Goal: ${fmt(target(h))}${unitOf(h) ? ' ' + unitOf(h) : ''}. Let's go!` : "Time to check it off!", h.id));
+      fire('h' + h.id, () => notify(`${h.emoji || ''} ${personOf(h) ? personName(personOf(h)) + ': ' : ''}${h.name}`.trim(), target(h) > 1 ? (sess(h) > 1 ? `Goal: ${sess(h)} × ${fmt(per(h))}` : `Goal: ${fmt(target(h))}`) + `${unitOf(h) ? ' ' + unitOf(h) : ''}. Let's go!` : "Time to check it off!", h.id));
   });
   const m = state.settings.quoteMode;
   if (m === 'hourly' && now.getMinutes() < 5) fire('qh' + now.getHours(), () => { const [t, a] = currentQuote(); notify('Motivation', `${t} — ${a}`, 'quote'); });

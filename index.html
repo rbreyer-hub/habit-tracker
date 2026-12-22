@@ -109,6 +109,7 @@ input[type=time]{display:block;text-align:left}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .chips button{padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:var(--bg);font-weight:600;min-height:34px}
 .chips button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.sets{display:flex;gap:6px;margin-top:10px}.sets span{flex:1;height:8px;border-radius:4px;background:rgba(128,128,128,.25)}.sets span.on{background:var(--ok)}
 .goal{margin-top:12px;font-size:.82rem;color:var(--mute)}
 .goal .bar i{background:var(--warn)}
 .goal.won{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--text);font-weight:600}
@@ -179,16 +180,17 @@ input[type=time]{display:block;text-align:left}
     <div class="days" id="fDays" style="margin-top:8px"></div>
     <p class="note" id="fFreqNote" hidden>Do it on any days you like. Each day you check it off counts; hit the number within the week (Sun–Sat) to complete it.</p>
     <div class="two">
-      <div><label id="fTargetL">Daily goal (amount)</label><input id="fTarget" type="number" inputmode="decimal" min="1" step="any" value="1"></div>
-      <div><label>Unit</label><select id="fUnit"></select></div>
+      <div><label id="fTargetL">Amount each time</label><input id="fTarget" type="number" inputmode="decimal" min="1" step="any" value="1"></div>
+      <div><label>Times per day</label><input id="fSessions" type="number" inputmode="numeric" min="1" max="24" step="1" value="1"></div>
     </div>
+    <label>Unit</label><select id="fUnit"></select>
     <input id="fCustomUnit" maxlength="14" placeholder="Your unit, e.g. laps" hidden style="margin-top:8px">
-    <label>Quick-add step</label>
+    <label>Quick-add step (single-time goals)</label>
     <input id="fStep" type="number" inputmode="decimal" min="0.1" step="any" value="10">
     <div class="chips" id="fChips"></div>
     <div id="fPersonWrap" hidden><label>Whose habit</label><select id="fPerson"></select></div>
     <label class="chk"><input type="checkbox" id="fTimed"> Needs a timer (adds a ⏱ button on the card)</label>
-    <p class="note">A goal of 1 is a simple check. A bigger goal (50 reps, 30 minutes…) shows progress with quick-add buttons.</p>
+    <p class="note">A goal of 1 is a simple check. A bigger goal (50 reps, 30 minutes…) shows progress with quick-add buttons. Set “Times per day” to 2 or more (e.g. 10 reps × 2) and each set is logged separately; the habit is complete when all sets are done.</p>
     <label>Long-term challenge</label>
     <select id="fGoal"><option value="0">None</option><option value="1">1 month</option><option value="3">3 months</option><option value="6">6 months</option><option value="12">1 year</option></select>
     <p class="note">Complete the habit on every scheduled day in the period to finish the challenge. Missed days push the finish out.</p>
@@ -237,10 +239,10 @@ input[type=time]{display:block;text-align:left}
 <script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-messaging-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="app.js?v=20"></script>
+<script src="app.js?v=21"></script>
 <script src="sync.js?v=4"></script>
 <script src="push.js?v=1"></script>
-<script src="timer.js?v=3"></script>
+<script src="timer.js?v=4"></script>
 <script src="update.js?v=1"></script>
 </body>
 </html>

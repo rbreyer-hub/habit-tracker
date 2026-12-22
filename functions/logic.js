@@ -38,10 +38,11 @@ function plan(data, device, now) {
     const diff = nowMin - mins(h.time);
     if (diff < 0 || diff >= WINDOW) return;
     const done = ((data.log || {})[p.date] || {})[h.id] || 0;
-    if (done >= Math.max(1, h.target || 1)) return;
+    const tot = Math.max(1, h.target || 1) * Math.max(1, Math.round(h.sessions || 1));
+    if (done >= tot) return;
     if (h.perWeek > 0 && weekDone(data, h, p) >= Math.min(7, h.perWeek)) return; // "N days a week": goal met
     const who = h.person && ((data.people || []).find(x => x.id === h.person) || {}).name;
-    add('h' + h.id, `${h.emoji || ''} ${who ? who + ': ' : ''}${h.name}`.trim(), (h.target || 1) > 1 ? `Goal: ${+(+h.target).toFixed(2)}${unitText(h) ? ' ' + unitText(h) : ''}. Let's go!` : 'Time to check it off!', h.id);
+    add('h' + h.id, `${h.emoji || ''} ${who ? who + ': ' : ''}${h.name}`.trim(), tot > 1 ? `Goal: ${(h.sessions || 1) > 1 ? h.sessions + ' × ' : ''}${+(+h.target || 1).toFixed(2)}${unitText(h) ? ' ' + unitText(h) : ''}. Let's go!` : 'Time to check it off!', h.id);
   });
 
   const q = data.quote || {}, mode = q.mode || 'daily';

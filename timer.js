@@ -12,10 +12,10 @@
   const dlg = () => $('#timerDlg');
 
   function defaultMin(h) {
+    // Use the amount the habit itself says per session ("10 minutes" -> 10, "1 hour" -> 60); the remainder if that's smaller.
     const rem = target(h) - countOn(h, keyOf(new Date()));
-    let m = h.unit === 'minutes' && target(h) > 1 ? (rem > 0 ? rem : h.step || 10)
-          : h.unit === 'hours' && target(h) > 1 ? Math.round((rem > 0 ? rem : 1) * 60)
-          : h.timerMin || 10;
+    const isTime = h.unit === 'minutes' || h.unit === 'hours', mult = h.unit === 'hours' ? 60 : 1;
+    let m = isTime ? Math.min(per(h), rem > 0 ? rem : per(h)) * mult : h.timerMin || 10;
     return Math.min(MAXMIN, Math.max(1, Math.round(m)));
   }
 
