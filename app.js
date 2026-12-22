@@ -612,7 +612,25 @@ $('#refreshBtn').onclick = async () => {
   location.replace(location.pathname + '?r=' + Date.now().toString(36) + location.hash);
 };
 
-// Lock the page behind an open dialog (fallback for browsers without :has)
-document.querySelectorAll('dialog').forEach(d => {
-  new MutationObserver(() => document.documentElement.style.overflow = document.querySelector('dialog[open]') ? 'hidden' : '').observe(d, { attributes: true, attributeFilter: ['open'] });
-});
+// Lock the page behind an open dialog. iOS ignores overflow:hidden on the body, so pin the body in place
+// and stop touch-scrolling from reaching the page (scroll chaining at the top/bottom of the dialog).
+let lockY = null, touchY = 0;
+function syncLock() {
+  const open = !!document.querySelector('dialog[open]'), b = document.body;
+  if (open && lockY === null) {
+    lockY = window.scrollY;
+    b.style.cssText += `;position:fixed;top:-${lockY}px;left:0;right:0;width:100%`;
+  } else if (!open && lockY !== null) {
+    b.style.position = b.style.top = b.style.left = b.style.right = b.style.width = '';
+    window.scrollTo(0, lockY); lockY = null;
+  }
+}
+document.querySelectorAll('dialog').forEach(d => new MutationObserver(syncLock).observe(d, { attributes: true, attributeFilter: ['open'] }));
+document.addEventListener('touchstart', e => { touchY = e.touches[0].clientY; }, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (lockY === null) return;
+  const dlg = e.target.closest && e.target.closest('dialog[open]');
+  if (!dlg) return e.preventDefault();
+  const dy = e.touches[0].clientY - touchY, max = dlg.scrollHeight - dlg.clientHeight;
+  if (max <= 1 || (dy > 0 && dlg.scrollTop <= 0) || (dy < 0 && dlg.scrollTop >= max - 1)) e.preventDefault();
+}, { passive: false });
