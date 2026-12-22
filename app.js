@@ -653,3 +653,14 @@ document.querySelectorAll('dialog').forEach(d => {
   d.addEventListener('pointerdown', e => { downOnBackdrop = e.target === d; });
   d.addEventListener('click', e => { if (e.target === d && downOnBackdrop) d.close(); });
 });
+
+// ---------- theme: auto (follow phone) / light / dark, per device ----------
+function applyTheme() {
+  let t = 'auto'; try { t = localStorage.getItem('ht-theme') || 'auto'; } catch (e) {}
+  if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t);
+  const dark = t === 'dark' || (t === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = dark ? '#0b1020' : '#f4f6fb';
+}
+$('#sTheme').onchange = e => { try { localStorage.setItem('ht-theme', e.target.value); } catch (_) {} applyTheme(); };
+{ const s = $('#settingsBtn'), prev = s.onclick; s.onclick = e => { try { $('#sTheme').value = localStorage.getItem('ht-theme') || 'auto'; } catch (_) {} return prev.call(s, e); }; }
+applyTheme();
