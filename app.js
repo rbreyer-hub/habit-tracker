@@ -642,3 +642,14 @@ document.addEventListener('touchmove', e => {
   const dy = e.touches[0].clientY - touchY, max = dlg.scrollHeight - dlg.clientHeight;
   if (max <= 1 || (dy > 0 && dlg.scrollTop <= 0) || (dy < 0 && dlg.scrollTop >= max - 1)) e.preventDefault();
 }, { passive: false });
+
+// Easy ways out of any dialog: a ✕ pinned top-right, or tap the dark area outside it.
+document.querySelectorAll('dialog').forEach(d => {
+  const x = document.createElement('button');
+  x.type = 'button'; x.className = 'dclose'; x.textContent = '✕'; x.setAttribute('aria-label', 'Close');
+  x.onclick = () => d.close();
+  d.insertBefore(x, d.firstChild);
+  let downOnBackdrop = false;
+  d.addEventListener('pointerdown', e => { downOnBackdrop = e.target === d; });
+  d.addEventListener('click', e => { if (e.target === d && downOnBackdrop) d.close(); });
+});
